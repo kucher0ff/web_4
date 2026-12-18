@@ -1,25 +1,19 @@
-// src/routes/products.ts
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 
-// Применяем middleware аутентификации ко ВСЕМ маршрутам в этом файле
 router.use(authenticate);
 
-// --- ПОЛУЧЕНИЕ ТОВАРОВ (с поиском и сортировкой) ---
 router.get('/', async (req: AuthRequest, res) => {
   try {
     const { search, sortBy } = req.query;
-    
-    // 1. Права доступа: USER видит только свои товары, ADMIN — все
     const whereClause: any = {};
     if (req.userRole !== 'ADMIN') {
       whereClause.userId = req.userId;
     }
 
-    // 2. Поиск: минимум по двум текстовым полям (name и category)
     if (search) {
       whereClause.OR = [
         { name: { contains: String(search) } },
@@ -27,7 +21,6 @@ router.get('/', async (req: AuthRequest, res) => {
       ];
     }
 
-    // 3. Сортировка: по названию или по цене (по умолчанию - новые сначала)
     let orderByClause: any = { createdAt: 'desc' };
     if (sortBy === 'name') orderByClause = { name: 'asc' };
     if (sortBy === 'price') orderByClause = { price: 'asc' };
@@ -45,7 +38,6 @@ router.get('/', async (req: AuthRequest, res) => {
   }
 });
 
-// --- СОЗДАНИЕ ТОВАРА ---
 router.post('/', async (req: AuthRequest, res) => {
   try {
     const { name, category, price, quantity, description } = req.body;
@@ -73,23 +65,20 @@ router.post('/', async (req: AuthRequest, res) => {
   }
 });
 
-// --- ОБНОВЛЕНИЕ ТОВАРА (PATCH) ---
 router.patch('/:id', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     
-    // Ищем товар, чтобы проверить права
     const product = await prisma.product.findUnique({ where: { id } });
     if (!product) return res.status(404).json({ error: 'Товар не найден' });
 
-    // Если пользователь не админ и не владелец товара - запрещаем
     if (req.userRole !== 'ADMIN' && product.userId !== req.userId) {
       return res.status(403).json({ error: 'Нет прав на редактирование этого товара' });
     }
 
     const updatedProduct = await prisma.product.update({
       where: { id },
-      data: req.body, // Prisma сама отфильтрует лишние поля
+      data: req.body,
     });
 
     res.json(updatedProduct);
@@ -99,10 +88,9 @@ router.patch('/:id', async (req: AuthRequest, res) => {
   }
 });
 
-// --- УДАЛЕНИЕ ТОВАРА (DELETE) ---
 router.delete('/:id', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     
     const product = await prisma.product.findUnique({ where: { id } });
     if (!product) return res.status(404).json({ error: 'Товар не найден' });

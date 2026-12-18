@@ -1,0 +1,19 @@
+services:
+  server:
+    build: ./server
+    ports:
+      - "3001:3001"
+      - "5555:5555"
+    environment:
+      - DATABASE_URL=file:/app/prisma/dev.db
+      - JWT_SECRET=super_secret_key_change_me
+      - PORT=3001
+    volumes:
+      - ./server/prisma:/app/prisma
+
+  client:
+    build: ./client
+    ports:
+      - "80:80"
+    depends_on:
+      - server
